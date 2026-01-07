@@ -1,0 +1,399 @@
+Option Explicit
+
+Public Sub CombineCells()
+    Dim ws As Worksheet
+    Dim lastRow As Long, lastCol As Long
+    Dim i As Long, j As Long
+    Dim mergePairs As Collection
+    Dim startRow As Long, endRow As Long
+    Dim col As Long
+    Dim cell1Value As Variant, cell2Value As Variant
+    Dim progress As Single
+    Dim totalPairs As Long, processedPairs As Long
+    
+    ' Get active worksheet
+    Set ws = ActiveSheet
+    
+    ' Check if there is data
+    lastRow = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+    If lastRow < 2 Then Exit Sub
+    
+    ' Get last column
+    lastCol = ws.Cells(1, ws.Columns.Count).End(xlToLeft).Column
+    
+    ' Turn off screen updating for better performance
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.DisplayAlerts = False  ' This line suppresses Excel warnings
+    
+    On Error GoTo ErrorHandler
+    
+    ' Create collection to store merge pairs
+    Set mergePairs = New Collection
+    
+    ' Step 1: Identify pairs of rows that need to be merged
+    For i = 2 To lastRow - 1
+        If ws.Cells(i, lastCol).Value = "Before_Modified" And _
+           ws.Cells(i + 1, lastCol).Value = "After_Modified" Then
+            mergePairs.Add Array(i, i + 1)
+        End If
+    Next i
+    
+    ' Exit if no merge pairs found
+    If mergePairs.Count = 0 Then GoTo Cleanup
+    
+    totalPairs = mergePairs.Count
+    
+    ' Define key columns (adjust according to your needs)
+    Dim keyCols As Variant
+    keyCols = Array(1, 2, 3, 4, 5, 6, 11, 12) ' Corresponding to columns A-F and K-L
+    
+    ' Step 2: Collect and execute modifications
+    processedPairs = 0
+    
+    ' Process each merge pair
+    For i = 1 To mergePairs.Count
+        startRow = mergePairs(i)(0)
+        endRow = mergePairs(i)(1)
+        
+        ' Process key columns
+        For Each col In keyCols
+            If col <= lastCol Then
+                ' Merge cells
+                ws.Range(ws.Cells(startRow, col), ws.Cells(endRow, col)).Merge
+                ' Set alignment
+                ws.Cells(startRow, col).HorizontalAlignment = xlLeft
+                ws.Cells(startRow, col).VerticalAlignment = xlCenter
+            End If
+        Next col
+        
+        ' Process other columns
+        For col = 1 To lastCol
+            ' Check if it's a key column
+            If IsInArray(col, keyCols) Then
+                ' Key columns already processed, skip
+            Else
+                cell1Value = ws.Cells(startRow, col).Value
+                cell2Value = ws.Cells(endRow, col).Value
+                
+                If cell1Value = cell2Value Then
+                    ' Merge cells with same value
+                    ws.Range(ws.Cells(startRow, col), ws.Cells(endRow, col)).Merge
+                    ws.Cells(startRow, col).HorizontalAlignment = xlLeft
+                    ws.Cells(startRow, col).VerticalAlignment = xlCenter
+                Else
+                    ' Color cells with different values in red
+                    ws.Cells(startRow, col).Font.Color = RGB(255, 0, 0)
+                    ws.Cells(endRow, col).Font.Color = RGB(255, 0, 0)
+                End If
+            End If
+        Next col
+        
+        processedPairs = processedPairs + 1
+        
+        ' Update progress (optional: display in status bar)
+        progress = 70 + (processedPairs / totalPairs) * 30
+        Application.StatusBar = "Processing: " & Format(progress, "0.0") & "%"
+        
+        ' Refresh every 100 merge pairs (to avoid freezing the interface)
+        If i Mod 100 = 0 Then
+            DoEvents
+        End If
+    Next i
+    
+    ' Apply borders and font styles
+    Call ApplyFormatting(ws, lastRow, lastCol)
+    
+Cleanup:
+    ' Restore settings
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.DisplayAlerts = True  ' Restore Excel warnings
+    
+    ' Clean up
+    Set mergePairs = Nothing
+    Set ws = Nothing
+    
+    MsgBox "Processing completed!", vbInformation
+    Exit Sub
+    
+ErrorHandler:
+    ' Make sure to restore settings even on error
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.DisplayAlerts = True
+    
+    MsgBox "Error occurred: " & Err.Description, vbCritical
+End Sub
+
+Private Function IsInArray(val As Long, arr As Variant) As Boolean
+    ' Check if value is in array
+    Dim element As Variant
+    IsInArray = False
+    
+    For Each element In arr
+        If element = val Then
+            IsInArray = True
+            Exit Function
+        End If
+    Next element
+End Function
+
+Private Sub ApplyFormatting(ws As Worksheet, lastRow As Long, lastCol As Long)
+    ' Apply borders and font styles
+    Dim usedRange As Range
+    Dim cell As Range
+    Dim row As Long, col As Long
+    
+    ' Set column widths (adjust according to your needs)
+    ws.Columns("A:A").ColumnWidth = 8
+    ws.Columns("B:B").ColumnWidth = 20
+    ws.Columns("C:C").ColumnWidth = 40
+    ws.Columns("D:D").ColumnWidth = 40
+    ws.Columns("E:E").ColumnWidth = 10
+    ws.Columns("N:N").ColumnWidth = 15
+    
+    ' Apply borders
+    Set usedRange = ws.Range(ws.Cells(1, 1), ws.Cells(lastRow, lastCol))
+    
+    With usedRange.Borders
+        .LineStyle = xlContinuous
+        .Color = RGB(0, 0, 0)
+        .Weight = xlThin
+    End With
+    
+    ' Apply font (Times New Roman, size 10)
+    With usedRange.Font
+        .Name = "Times New Roman"
+        .Size = 10
+    End With
+    
+    ' Set text alignment
+    With usedRange
+        .HorizontalAlignment = xlLeft
+        .VerticalAlignment = xlCenter
+    End With
+    
+    ' Set text wrapping
+    usedRange.WrapText = True
+    
+    Set usedRange = Nothing
+End Sub
+
+' Batch processing version (for large data volumes)
+Public Sub CombineCellsBatch()
+    Dim ws As Worksheet
+    Dim lastRow As Long, lastCol As Long
+    Dim i As Long, j As Long, batchSize As Long
+    Dim mergePairs As Collection
+    Dim startRow As Long, endRow As Long
+    Dim col As Long, keyCol As Variant
+    Dim cell1Value As Variant, cell2Value As Variant
+    Dim progress As Single
+    Dim totalPairs As Long, processedPairs As Long
+    Dim batchIndex As Long, totalBatches As Long
+    
+    ' Get active worksheet
+    Set ws = ActiveSheet
+    
+    ' Check if there is data
+    lastRow = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+    If lastRow < 2 Then Exit Sub
+    
+    ' Get last column
+    lastCol = ws.Cells(1, ws.Columns.Count).End(xlToLeft).Column
+    
+    ' Turn off screen updating for better performance
+    Application.ScreenUpdating = False
+    Application.Calculation = xlCalculationManual
+    Application.DisplayAlerts = False  ' This line suppresses Excel warnings
+    
+    On Error GoTo ErrorHandler
+    
+    ' Create collection to store merge pairs
+    Set mergePairs = New Collection
+    
+    ' Step 1: Identify pairs of rows that need to be merged
+    For i = 2 To lastRow - 1
+        If ws.Cells(i, lastCol).Value = "Before_Modified" And _
+           ws.Cells(i + 1, lastCol).Value = "After_Modified" Then
+            mergePairs.Add Array(i, i + 1)
+        End If
+    Next i
+    
+    ' Exit if no merge pairs found
+    If mergePairs.Count = 0 Then GoTo Cleanup
+    
+    totalPairs = mergePairs.Count
+    
+    ' Define key columns (adjust according to your needs)
+    Dim keyCols As Variant
+    keyCols = Array(1, 2, 3, 4, 5, 6, 11, 12) ' Corresponding to columns A-F and K-L
+    
+    ' Set batch size
+    batchSize = 100  ' Process 100 merge pairs per batch
+    
+    ' Calculate total number of batches
+    totalBatches = WorksheetFunction.RoundUp(totalPairs / batchSize, 0)
+    
+    ' Process in batches
+    For batchIndex = 1 To totalBatches
+        ' Calculate start and end index for current batch
+        Dim startIdx As Long, endIdx As Long
+        startIdx = (batchIndex - 1) * batchSize + 1
+        endIdx = WorksheetFunction.Min(batchIndex * batchSize, totalPairs)
+        
+        ' Process current batch
+        For i = startIdx To endIdx
+            startRow = mergePairs(i)(0)
+            endRow = mergePairs(i)(1)
+            
+            ' Process key columns
+            For Each keyCol In keyCols
+                If keyCol <= lastCol Then
+                    ' Check if already merged
+                    If Not ws.Cells(startRow, keyCol).MergeCells Then
+                        ws.Range(ws.Cells(startRow, keyCol), ws.Cells(endRow, keyCol)).Merge
+                        ws.Cells(startRow, keyCol).HorizontalAlignment = xlLeft
+                        ws.Cells(startRow, keyCol).VerticalAlignment = xlCenter
+                    End If
+                End If
+            Next keyCol
+            
+            ' Process other columns
+            For col = 1 To lastCol
+                ' Check if it's a key column
+                If Not IsInArray(col, keyCols) Then
+                    cell1Value = ws.Cells(startRow, col).Value
+                    cell2Value = ws.Cells(endRow, col).Value
+                    
+                    If cell1Value = cell2Value Then
+                        ' Check if already merged
+                        If Not ws.Cells(startRow, col).MergeCells Then
+                            ws.Range(ws.Cells(startRow, col), ws.Cells(endRow, col)).Merge
+                            ws.Cells(startRow, col).HorizontalAlignment = xlLeft
+                            ws.Cells(startRow, col).VerticalAlignment = xlCenter
+                        End If
+                    Else
+                        ' Color cells with different values in red
+                        ws.Cells(startRow, col).Font.Color = RGB(255, 0, 0)
+                        ws.Cells(endRow, col).Font.Color = RGB(255, 0, 0)
+                    End If
+                End If
+            Next col
+        Next i
+        
+        ' Update progress
+        progress = 70 + (batchIndex / totalBatches) * 30
+        Application.StatusBar = "Batch processing: " & batchIndex & "/" & totalBatches & _
+                                " (" & Format(progress, "0.0") & "%)"
+        
+        ' Save workbook after each batch (optional)
+        ' ThisWorkbook.Save
+        
+        ' Yield CPU time to avoid freezing the interface
+        DoEvents
+    Next batchIndex
+    
+    ' Apply borders and font styles
+    Call ApplyFormatting(ws, lastRow, lastCol)
+    
+Cleanup:
+    ' Restore settings
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.DisplayAlerts = True  ' Restore Excel warnings
+    
+    ' Clean up
+    Set mergePairs = Nothing
+    Set ws = Nothing
+    
+    MsgBox "Batch processing completed! Processed " & totalPairs & " merge pairs.", vbInformation
+    Exit Sub
+    
+ErrorHandler:
+    ' Make sure to restore settings even on error
+    Application.StatusBar = False
+    Application.ScreenUpdating = True
+    Application.Calculation = xlCalculationAutomatic
+    Application.DisplayAlerts = True
+    
+    MsgBox "Error occurred: " & Err.Description, vbCritical
+End Sub
+
+' Version for processing multiple worksheets
+Public Sub ProcessAllSheets()
+    Dim wb As Workbook
+    Dim ws As Worksheet
+    Dim sheetName As String
+    
+    Set wb = ThisWorkbook
+    
+    ' Loop through all worksheets
+    For Each ws In wb.Worksheets
+        sheetName = ws.Name
+        
+        ' Only process sheets with specific names
+        If sheetName Like "Diff_Part_*" Or sheetName = "Detailed_Differences" Then
+            Application.StatusBar = "Processing worksheet: " & sheetName
+            
+            ' Turn off warnings for each sheet
+            Application.DisplayAlerts = False
+            
+            ' Activate worksheet
+            ws.Activate
+            
+            ' Call merge function
+            Call CombineCellsBatch
+            
+            ' Restore warnings
+            Application.DisplayAlerts = True
+            
+            ' Save workbook
+            wb.Save
+        End If
+    Next ws
+    
+    Application.StatusBar = False
+    MsgBox "All worksheets processed!", vbInformation
+End Sub
+
+' Function to get all values from a worksheet (VBA version)
+Public Function GetAllSheetValues(ws As Worksheet) As Variant
+    Dim lastRow As Long, lastCol As Long
+    Dim data() As Variant
+    
+    ' Get last row and last column
+    lastRow = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+    lastCol = ws.Cells(1, ws.Columns.Count).End(xlToLeft).Column
+    
+    ' Read data into array
+    If lastRow > 0 And lastCol > 0 Then
+        data = ws.Range(ws.Cells(1, 1), ws.Cells(lastRow, lastCol)).Value
+    Else
+        ReDim data(1 To 1, 1 To 1)
+        data(1, 1) = Empty
+    End If
+    
+    GetAllSheetValues = data
+End Function
+
+' Progress bar display function (simple user form)
+Public Sub ShowProgress(current As Long, total As Long, Optional stepNum As Long = 0)
+    Dim progress As Single
+    
+    If total > 0 Then
+        progress = (current / total) * 100
+        progress = WorksheetFunction.Min(progress, 100) ' Ensure not exceeding 100%
+        
+        ' Display progress in status bar
+        Application.StatusBar = "Progress: " & Format(progress, "0.0") & "% (" & _
+                                current & "/" & total & ")"
+    End If
+    
+    ' Yield CPU time
+    DoEvents
+End Sub

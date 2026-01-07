@@ -1,0 +1,71 @@
+import tkinter as tk
+from tkinter import filedialog
+
+def getFileLoc(*files):
+    root = tk.Tk()
+    root.attributes('-topmost', 1)
+    root.withdraw()
+    file_paths = []
+    if isinstance(files[-1],bool):
+        path = filedialog.askdirectory(title=files[0]) +'/CKL.xlsx'
+        file_paths.append(path)
+    else:
+        for file in files:
+            file_path = filedialog.askopenfilename(title=file)
+            file_paths.append(file_path)
+    return tuple(file_paths)
+
+manage_file = "C:/Users/QianYang/Desktop/Temporory/Test_Aug2024/NT-175/工作簿1.xlsx"
+
+from openpyxl import load_workbook 
+from datetime import datetime,date
+import openpyxl
+from openpyxl.styles import Alignment,PatternFill,Border,Side
+import random
+from openpyxl.utils import get_column_letter  
+from openpyxl import Workbook  
+from pathlib import Path 
+import re
+
+wb = load_workbook(manage_file)
+ws = wb["Sheet1"]
+
+# for i in range (2,ws.max_row):
+#      ws.merged_cells
+
+merge_list = list(ws.merged_cells)
+
+for merged_range in merge_list: 
+    range_manage =  merged_range.coord
+    ws.unmerge_cells(range_manage)
+    index_of_commen = range_manage.index(":")
+    # print(range_manage[index_of_commen+1:] + '  ' + range_manage[0:index_of_commen])
+    ws[range_manage[index_of_commen+1:]].value = ws[range_manage[0:index_of_commen]].value
+
+for i in range(2,ws.max_row):
+    pre_visit = ws['A'+str(i)].value
+    enter_value = ""
+    if "/" in pre_visit:        
+        if (","+"\n") in pre_visit:
+            split_list = pre_visit.split(","+"\n")
+            for visit in split_list:
+                if "/" in visit:
+                    indexofletter = visit.index('/')
+                    if enter_value == "":
+                        enter_value = visit[0:indexofletter]
+                    else:
+                        enter_value = enter_value + ","+"\n"+visit[0:indexofletter]
+        else:
+            indexofletter = visit.index('/')
+            if enter_value == "":
+                enter_value = visit[0:indexofletter]
+            else:
+                enter_value = enter_value + ","+"\n"+visit[0:indexofletter]
+    if enter_value != "":
+        ws['A'+str(i)].value = enter_value
+
+for merged_range in merge_list: 
+    range_manage =  merged_range.coord
+    ws.merge_cells(range_manage)
+
+wb.save(manage_file)

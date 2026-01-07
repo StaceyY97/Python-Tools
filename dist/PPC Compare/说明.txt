@@ -1,0 +1,26 @@
+Excel比较工具使用说明
+
+1. 程序功能：
+   - 比较两个Excel文件的差异
+   - 支持两种报告类型：Query Report Comparison， Visit Report Comparison， Record Report Comparison 和 Form Status Comparison
+   - 生成详细的差异报告
+
+2. 使用方法：
+   a) 运行 "PPC Compare.exe"
+   b) 依次选择三个文件：
+      - "Before" Excel文件（旧版本）
+      - "After" Excel文件（新版本） 
+      - 结果保存文件(需要自己创建)
+   c) 选择比较类型
+   d) 程序自动处理并显示结果
+
+3. 系统要求：
+   - Windows 7/8/10/11
+   - 无需安装Python或其他软件
+
+4. 注意事项：
+   - 确保Excel文件未被其他程序打开
+   - 确保有足够的磁盘空间
+   - 处理大文件时可能需要较长时间
+
+如有问题，请联系开发人员。
